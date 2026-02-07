@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HockeyGM Season Viewer</title>
+
+  <!-- Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Reddit+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --league-bg:#222;
+      --league-primary:#333333;
+      --league-secondary:#444444;
+      --league-accent:#FFF4DA;
+      --text:#FFF4DA;
+      --muted:rgba(255,255,255,.72);
+      --muted2:rgba(255,255,255,.55);
+      --border:rgba(255,255,255,.12);
+      --shadow: 0 18px 60px rgba(0,0,0,.45);
+      --radius:18px;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      background:var(--league-bg);
+      color:var(--text);
+      font-family:"Reddit Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight:600;
+      letter-spacing:.1px;
+    }
+    a{ color:inherit; }
+    .wrap{
+      max-width:1300px;
+      margin:0 auto;
+      padding:22px;
+    }
+    .card{
+      background:var(--league-primary);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:18px;
+    }
+    .row{
+      display:flex;
+      gap:12px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .title{
+      font-size:18px;
+      font-weight:800;
+    }
+    .sub{
+      font-size:12px;
+      color:var(--muted);
+      font-weight:700;
+    }
+    .btn{
+      background:var(--league-secondary);
+      border:1px solid var(--border);
+      color:var(--text);
+      border-radius:12px;
+      padding:10px 12px;
+      cursor:pointer;
+      font-weight:800;
+      transition:transform .05s ease, background .15s ease;
+      user-select:none;
+    }
+    .btn:hover{ background:#4f4f4f; }
+    .btn:active{ transform:translateY(1px); }
+    input[type="file"]{
+      width:360px;
+      max-width:100%;
+      background:var(--league-secondary);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:8px;
+      color:var(--text);
+      font-weight:700;
+    }
+
+    .tabs{
+      margin-top:14px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .tab{
+      padding:10px 12px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:transparent;
+      cursor:pointer;
+      font-weight:900;
+      color:var(--muted);
+    }
+    .tab.active{
+      background:var(--league-secondary);
+      color:var(--text);
+    }
+
+    .toolbar{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      margin:12px 0 8px;
+    }
+    .pill{
+      background:var(--league-secondary);
+      border:1px solid var(--border);
+      border-radius:999px;
+      padding:8px 10px;
+      color:var(--text);
+      font-weight:800;
+      font-size:12px;
+    }
+    .search{
+      flex:1 1 280px;
+      min-width:220px;
+      background:var(--league-secondary);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:10px 12px;
+      color:var(--text);
+      font-weight:800;
+      outline:none;
+    }
+    .search::placeholder{ color:var(--muted2); }
+
+    .tableWrap{
+      overflow:auto;
+      border:1px solid var(--border);
+      border-radius:14px;
+      background:rgba(255,255,255,.03);
+    }
+    table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      min-width:900px;
+    }
+    thead th{
+      position:sticky;
+      top:0;
+      z-index:2;
+      background:rgba(51,51,51,.98);
+      border-bottom:1px solid var(--border);
+      padding:10px 10px;
+      font-size:12px;
+      text-align:left;
+      color:var(--muted);
+      cursor:pointer;
+      white-space:nowrap;
+    }
+    thead th.noSort{ cursor:default; }
+    tbody td{
+      padding:9px 10px;
+      border-bottom:1px solid rgba(255,255,255,.08);
+      font-size:12px;
+      white-space:nowrap;
+    }
+    tbody tr{
+      cursor:pointer;
+      transition:background .12s ease;
+    }
+    tbody tr:hover{ background:rgba(255,255,255,.06); }
+    .right{ text-align:right; }
+    .center{ text-align:center; }
+    .muted{ color:var(--muted); font-weight:700; }
+
+    .grid2{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+    }
+    @media (max-width: 980px){
+      .grid2{ grid-template-columns:1fr; }
+      table{ min-width:780px; }
+    }
+
+    /* Modal */
+    .modalBg{
+      position:fixed; inset:0;
+      background:rgba(0,0,0,.62);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      z-index:50;
+    }
+    .modal{
+      width:min(1100px, 100%);
+      background:var(--league-primary);
+      border:1px solid var(--border);
+      border-radius:22px;
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .modalHeader{
+      padding:14px 16px;
+      background:var(--league-secondary);
+      border-bottom:1px solid var(--border);
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:center;
+    }
+    .modalTitle{
+      font-size:14px;
+      font-weight:900;
+      line-height:1.3;
+    }
+    .modalBody{
+      padding:14px 16px 16px;
+      max-height:min(74vh, 900px);
+      overflow:auto;
+    }
+    .kvs{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin:10px 0 12px;
+    }
+    .kv{
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.04);
+      border-radius:14px;
+      padding:10px 12px;
+      min-width:190px;
+    }
+    .kv .k{ font-size:11px; color:var(--muted); font-weight:800; }
+    .kv .v{ font-size:13px; font-weight:900; margin-top:4px; }
+    .sectionTitle{
+      margin:10px 0 8px;
+      font-size:13px;
+      font-weight:900;
+      color:var(--league-accent);
+    }
+    .smallNote{
+      font-size:11px;
+      color:var(--muted2);
+      font-weight:800;
+      margin-top:6px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="title">HockeyGM Season Viewer</div>
+          <div class="sub" id="metaLine">Upload a HockeyGM league JSON file to view games, stats, and standings.</div>
+        </div>
+        <div class="row" style="justify-content:flex-end;">
+          <input id="fileInput" type="file" accept=".json,application/json,text/plain" />
+          <button class="btn" id="demoBtn" title="Loads nothing; just resets UI">Reset</button>
+        </div>
+      </div>
+
+      <div class="tabs" id="tabs" style="display:none;">
+        <button class="tab active" data-tab="games">Games</button>
+        <button class="tab" data-tab="players">Players</button>
+        <button class="tab" data-tab="teams">Teams</button>
+        <button class="tab" data-tab="standings">Standings</button>
+      </div>
+
+      <!-- Games -->
+      <div id="panel-games" style="display:none;">
+        <div class="toolbar">
+          <div class="pill" id="seasonPill">Season: —</div>
+          <input class="search" id="gamesSearch" placeholder="Search games: team name/abbrev, day, score..." />
+          <div class="pill" id="gamesCount">0 games</div>
+        </div>
+        <div class="tableWrap">
+          <table id="gamesTable">
+            <thead>
+              <tr>
+                <th data-key="day" class="right">Day</th>
+                <th data-key="away">Away</th>
+                <th data-key="home">Home</th>
+                <th data-key="score" class="center">Score</th>
+                <th data-key="ot" class="center">OT</th>
+                <th data-key="att" class="right">Att</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="smallNote">Tip: click a game row to open the boxscore. Click column headers to sort.</div>
+      </div>
+
+      <!-- Players -->
+      <div id="panel-players" style="display:none;">
+        <div class="toolbar">
+          <input class="search" id="playersSearch" placeholder="Search players: name, team, position..." />
+          <div class="pill" id="playersCount">0 players</div>
+        </div>
+        <div class="tableWrap">
+          <table id="playersTable">
+            <thead>
+              <tr>
+                <th data-key="name">Player</th>
+                <th data-key="pos" class="center">Pos</th>
+                <th data-key="team">Team</th>
+                <th data-key="gp" class="right">GP</th>
+                <th data-key="g" class="right">G</th>
+                <th data-key="a" class="right">A</th>
+                <th data-key="pts" class="right">PTS</th>
+                <th data-key="pm" class="right">+/-</th>
+                <th data-key="pim" class="right">PIM</th>
+                <th data-key="s" class="right">S</th>
+                <th data-key="tsa" class="right">TSA</th>
+                <th data-key="fo" class="right">FO</th>
+                <th data-key="blk" class="right">BLK</th>
+                <th data-key="hit" class="right">HIT</th>
+                <th data-key="tk" class="right">TK</th>
+                <th data-key="gv" class="right">GV</th>
+                <th data-key="gGoalie" class="right">GA</th>
+                <th data-key="sv" class="right">SV</th>
+                <th data-key="svPct" class="right">SV%</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="smallNote">Goalie columns (GA/SV/SV%) will be 0 for skaters.</div>
+      </div>
+
+      <!-- Teams -->
+      <div id="panel-teams" style="display:none;">
+        <div class="toolbar">
+          <input class="search" id="teamsSearch" placeholder="Search teams: name, abbrev, division..." />
+          <div class="pill" id="teamsCount">0 teams</div>
+        </div>
+        <div class="tableWrap">
+          <table id="teamsTable">
+            <thead>
+              <tr>
+                <th data-key="team">Team</th>
+                <th data-key="div">Division</th>
+                <th data-key="gp" class="right">GP</th>
+                <th data-key="w" class="right">W</th>
+                <th data-key="l" class="right">L</th>
+                <th data-key="otl" class="right">OTL</th>
+                <th data-key="t" class="right">T</th>
+                <th data-key="pts" class="right">PTS</th>
+                <th data-key="pf" class="right">PF</th>
+                <th data-key="pa" class="right">PA</th>
+                <th data-key="pd" class="right">PD</th>
+                <th data-key="s" class="right">S</th>
+                <th data-key="oppS" class="right">Opp S</th>
+                <th data-key="pim" class="right">PIM</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Standings -->
+      <div id="panel-standings" style="display:none;">
+        <div class="toolbar">
+          <div class="pill">Standings use: PTS = 2*W + OTL + T</div>
+          <div class="pill">Primary tiebreak: PD (PF - PA)</div>
+        </div>
+
+        <div class="sectionTitle">By Division</div>
+        <div id="divStandings"></div>
+
+        <div class="sectionTitle" style="margin-top:18px;">League Overall</div>
+        <div class="tableWrap">
+          <table id="leagueTable">
+            <thead>
+              <tr>
+                <th data-key="rank" class="right noSort">#</th>
+                <th data-key="team">Team</th>
+                <th data-key="div">Division</th>
+                <th data-key="pts" class="right">PTS</th>
+                <th data-key="w" class="right">W</th>
+                <th data-key="l" class="right">L</th>
+                <th data-key="otl" class="right">OTL</th>
+                <th data-key="t" class="right">T</th>
+                <th data-key="pd" class="right">PD</th>
+                <th data-key="pf" class="right">PF</th>
+                <th data-key="pa" class="right">PA</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modalBg" id="modalBg">
+    <div class="modal">
+      <div class="modalHeader">
+        <div>
+          <div class="modalTitle" id="modalTitle">Game</div>
+          <div class="sub" id="modalSub">—</div>
+        </div>
+        <button class="btn" id="closeModalBtn">Close</button>
+      </div>
+      <div class="modalBody" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Helpers ----------
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    function safeNum(x){ return (typeof x === "number" && isFinite(x)) ? x : 0; }
+    function fmtInt(x){ return safeNum(x).toLocaleString(); }
+    function fmtPct(x){
+      if (!isFinite(x) || x === null) return "0.000";
+      return x.toFixed(3);
+    }
+    function textIncludes(hay, needle){
+      return (hay || "").toString().toLowerCase().includes((needle||"").toString().toLowerCase());
+    }
+    function sumGoals(obj){ return safeNum(obj.evG)+safeNum(obj.ppG)+safeNum(obj.shG); }
+    function sumAssists(obj){ return safeNum(obj.evA)+safeNum(obj.ppA)+safeNum(obj.shA); }
+
+    function parseDivisionList(gameAttributes, season){
+      // gameAttributes.divs is a list of {start, value}. We want the latest value whose start is null or <= season
+      const divsArr = gameAttributes?.divs || [];
+      let best = null;
+      for (const entry of divsArr){
+        const st = entry?.start;
+        if (st === null || st === undefined){
+          if (!best) best = entry.value;
+        } else if (st <= season){
+          if (!best || (best._start ?? -Infinity) < st){
+            best = entry.value;
+            best._start = st;
+          }
+        }
+      }
+      return best || [];
+    }
+
+    function teamLabel(team){
+      // region + name, with abbrev
+      const n = `${team.region} ${team.name}`.trim();
+      return `${n} (${team.abbrev})`;
+    }
+
+    function buildMapTeams(teams){
+      const byTid = new Map();
+      const byAbbrev = new Map();
+      for (const t of teams){
+        byTid.set(t.tid, t);
+        byAbbrev.set(t.abbrev, t);
+      }
+      return {byTid, byAbbrev};
+    }
+
+    // ---------- State ----------
+    let LEAGUE = null;
+    let SEASON = null;
+
+    let TEAMS_BY_TID = null;
+    let TEAM_SEASON_ROWS = [];
+    let PLAYER_SEASON_ROWS = [];
+    let GAME_ROWS = [];
+
+    // sorting state per table
+    const sortState = {
+      games: { key: "day", dir: "asc" },
+      players: { key: "pts", dir: "desc" },
+      teams: { key: "pts", dir: "desc" },
+      league: { key: "pts", dir: "desc" }
+    };
+
+    // ---------- File load ----------
+    $("#fileInput").addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try{
+        const text = await f.text();
+        const json = JSON.parse(text);
+        loadLeague(json);
+      }catch(err){
+        console.error(err);
+        alert("Could not parse that file as JSON. If this is a zipped .bgm, tell me and I’ll add unzip support.");
+      }
+    });
+
+    $("#demoBtn").addEventListener("click", () => {
+      LEAGUE = null;
+      SEASON = null;
+      TEAM_SEASON_ROWS = [];
+      PLAYER_SEASON_ROWS = [];
+      GAME_ROWS = [];
+      $("#tabs").style.display = "none";
+      ["games","players","teams","standings"].forEach(t => $(`#panel-${t}`).style.display="none");
+      $("#metaLine").textContent = "Upload a HockeyGM league JSON file to view games, stats, and standings.";
+      $("#fileInput").value = "";
+    });
+
+    // ---------- Tabs ----------
+    $("#tabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab");
+      if (!btn) return;
+      $$(".tab").forEach(t => t.classList.remove("active"));
+      btn.classList.add("active");
+      const tab = btn.dataset.tab;
+      showTab(tab);
+    });
+
+    function showTab(tab){
+      ["games","players","teams","standings"].forEach(t => $(`#panel-${t}`).style.display = (t===tab) ? "block" : "none");
+    }
+
+    // ---------- Main loader ----------
+    function loadLeague(json){
+      LEAGUE = json;
+      SEASON = json?.gameAttributes?.season ?? (json?.games?.[0]?.season ?? null);
+
+      const leagueName = json?.meta?.name ?? "League";
+      $("#metaLine").textContent = `${leagueName} — loaded.`;
+      $("#seasonPill").textContent = `Season: ${SEASON ?? "?"}`;
+
+      const maps = buildMapTeams(json.teams || []);
+      TEAMS_BY_TID = maps.byTid;
+
+      // build data models
+      TEAM_SEASON_ROWS = buildTeamSeasonRows();
+      PLAYER_SEASON_ROWS = buildPlayerSeasonRows();
+      GAME_ROWS = buildGameRows();
+
+      // show UI
+      $("#tabs").style.display = "flex";
+      showTab("games");
+      renderAll();
+    }
+
+    function renderAll(){
+      renderGames();
+      renderPlayers();
+      renderTeams();
+      renderStandings();
+    }
+
+    // ---------- Build rows ----------
+    function buildGameRows(){
+      const games = (LEAGUE?.games || []).filter(g => (g.season === SEASON));
+      // HockeyGM game object has teams[0], teams[1]. We'll label by tid.
+      const rows = games.map(g => {
+        const tA = g.teams?.[0];
+        const tB = g.teams?.[1];
+        const teamA = TEAMS_BY_TID.get(tA.tid);
+        const teamB = TEAMS_BY_TID.get(tB.tid);
+
+        // We'll infer "home" as the one with wonHome? Not in game. In HockeyGM, teams array order is usually [home, away] in some sports,
+        // but in your schedule objects it uses homeTid/awayTid elsewhere. For completed games, HockeyGM generally stores teams[0]=home, teams[1]=away in many exports,
+        // BUT to avoid wrong labeling, we’ll check if there is a matching schedule entry by gid.
+        // If schedule has gid with homeTid/awayTid, use that. Otherwise default teams[0]=home.
+        const sched = (LEAGUE?.scheduleByGid?.get?.(g.gid)) ?? null;
+
+        // We'll build a quick gid->home/away map once (lazy init)
+        if (!LEAGUE._gidMapBuilt){
+          const map = new Map();
+          for (const s of (LEAGUE.schedule || [])){
+            map.set(s.gid, {homeTid:s.homeTid, awayTid:s.awayTid, day:s.day});
+          }
+          LEAGUE.scheduleByGid = map;
+          LEAGUE._gidMapBuilt = true;
+        }
+        const m = LEAGUE.scheduleByGid.get(g.gid);
+        let homeTid = m?.homeTid ?? tA.tid;
+        let awayTid = m?.awayTid ?? tB.tid;
+
+        // Identify home/away objects
+        const homeObj = (tA.tid === homeTid) ? tA : tB;
+        const awayObj = (tA.tid === awayTid) ? tA : tB;
+
+        const homeTeam = TEAMS_BY_TID.get(homeTid);
+        const awayTeam = TEAMS_BY_TID.get(awayTid);
+
+        const homePts = safeNum(homeObj?.pts);
+        const awayPts = safeNum(awayObj?.pts);
+
+        return {
+          gid: g.gid,
+          day: safeNum(g.day),
+          att: safeNum(g.att),
+          ot: safeNum(g.overtimes),
+          homeTid,
+          awayTid,
+          home: homeTeam ? teamLabel(homeTeam) : `TID ${homeTid}`,
+          away: awayTeam ? teamLabel(awayTeam) : `TID ${awayTid}`,
+          score: `${awayPts} - ${homePts}`,
+          _homePts: homePts,
+          _awayPts: awayPts,
+          _raw: g
+        };
+      });
+      return rows;
+    }
+
+    function buildTeamSeasonRows(){
+      const divList = parseDivisionList(LEAGUE.gameAttributes, SEASON);
+      const divByDid = new Map(divList.map(d => [d.did, d.name]));
+
+      const rows = [];
+      for (const t of (LEAGUE.teams || [])){
+        const seas = (t.seasons || []).find(s => s.season === SEASON);
+        const st = (t.stats || []).find(s => s.season === SEASON && s.playoffs === false);
+
+        const w = safeNum(seas?.won);
+        const l = safeNum(seas?.lost);
+        const otl = safeNum(seas?.otl);
+        const tie = safeNum(seas?.tied);
+
+        const pts = (2*w) + otl + tie;
+        const pf = safeNum(st?.pts);
+        const pa = safeNum(st?.oppPts);
+        const pd = pf - pa;
+
+        rows.push({
+          tid: t.tid,
+          team: teamLabel(t),
+          abbrev: t.abbrev,
+          divDid: seas?.did ?? t.did,
+          div: divByDid.get(seas?.did ?? t.did) ?? `D${seas?.did ?? t.did}`,
+          gp: safeNum(st?.gp ?? seas?.gpHome), // gpHome exists; stats.gp better
+          w, l, otl, t: tie,
+          pts,
+          pf, pa, pd,
+          s: safeNum(st?.s),
+          oppS: safeNum(st?.oppS),
+          pim: safeNum(st?.pim),
+          _rawTeam: t,
+          _rawSeason: seas,
+          _rawStats: st
+        });
+      }
+      return rows;
+    }
+
+    function buildPlayerSeasonRows(){
+      const teamsByTid = TEAMS_BY_TID;
+      const rows = [];
+
+      for (const p of (LEAGUE.players || [])){
+        const st = (p.stats || []).find(s => s.season === SEASON && s.playoffs === false);
+        if (!st) continue;
+
+        const tid = st.tid;
+        const team = teamsByTid.get(tid);
+        const teamName = team ? teamLabel(team) : (tid === -1 ? "Free Agents" : `TID ${tid}`);
+
+        const g = sumGoals(st);
+        const a = sumAssists(st);
+        const pts = g + a;
+
+        const ga = safeNum(st.ga);
+        const sv = safeNum(st.sv);
+        const svPct = (ga + sv) > 0 ? (sv / (ga + sv)) : 0;
+
+        rows.push({
+          pid: p.pid,
+          name: `${p.firstName ?? ""} ${p.lastName ?? ""}`.trim() || (st.name ?? `PID ${p.pid}`),
+          pos: p.pos ?? st.pos ?? "",
+          team: teamName,
+          abbrev: team?.abbrev ?? "",
+          gp: safeNum(st.gp),
+          g, a, pts,
+          pm: safeNum(st.pm),
+          pim: safeNum(st.pim),
+          s: safeNum(st.s),
+          tsa: safeNum(st.tsa),
+          fo: safeNum(st.fow) + safeNum(st.fol),
+          blk: safeNum(st.blk),
+          hit: safeNum(st.hit),
+          tk: safeNum(st.tk),
+          gv: safeNum(st.gv),
+          gGoalie: ga,
+          sv: sv,
+          svPct,
+          _raw: { player:p, stats:st }
+        });
+      }
+      return rows;
+    }
+
+    // ---------- Render: Games ----------
+    $("#gamesSearch").addEventListener("input", () => renderGames());
+
+    function renderGames(){
+      $("#panel-games").style.display = "block";
+
+      const q = $("#gamesSearch").value.trim().toLowerCase();
+      let rows = GAME_ROWS.slice();
+
+      // sort
+      rows.sort((a,b) => cmp(a,b, sortState.games.key, sortState.games.dir));
+
+      // filter
+      if (q){
+        rows = rows.filter(r => {
+          const blob = `${r.day} ${r.away} ${r.home} ${r.score} ${r.ot} ${r.att}`.toLowerCase();
+          return blob.includes(q);
+        });
+      }
+
+      $("#gamesCount").textContent = `${rows.length.toLocaleString()} games`;
+
+      const tb = $("#gamesTable tbody");
+      tb.innerHTML = "";
+      const frag = document.createDocumentFragment();
+
+      for (const r of rows){
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="right">${r.day}</td>
+          <td>${escapeHtml(r.away)}</td>
+          <td>${escapeHtml(r.home)}</td>
+          <td class="center">${escapeHtml(r.score)}</td>
+          <td class="center">${r.ot ? r.ot : ""}</td>
+          <td class="right">${r.att ? fmtInt(r.att) : ""}</td>
+        `;
+        tr.addEventListener("click", () => openGameModal(r));
+        frag.appendChild(tr);
+      }
+      tb.appendChild(frag);
+    }
+
+    // sort headers
+    $("#gamesTable thead").addEventListener("click", (e) => {
+      const th = e.target.closest("th");
+      if (!th || th.classList.contains("noSort")) return;
+      const key = th.dataset.key;
+      toggleSort("games", key);
+      renderGames();
+    });
+
+    // ---------- Render: Players ----------
+    $("#playersSearch").addEventListener("input", () => renderPlayers());
+    $("#playersTable thead").addEventListener("click", (e) => {
+      const th = e.target.closest("th");
+      if (!th || th.classList.contains("noSort")) return;
+      const key = th.dataset.key;
+      toggleSort("players", key);
+      renderPlayers();
+    });
+
+    function renderPlayers(){
+      $("#panel-players").style.display = "none"; // shown via tabs
+      const q = $("#playersSearch").value.trim().toLowerCase();
+
+      let rows = PLAYER_SEASON_ROWS.slice();
+      rows.sort((a,b) => cmp(a,b, sortState.players.key, sortState.players.dir));
+
+      if (q){
+        rows = rows.filter(r => {
+          const blob = `${r.name} ${r.pos} ${r.team} ${r.abbrev}`.toLowerCase();
+          return blob.includes(q);
+        });
+      }
+
+      $("#playersCount").textContent = `${rows.length.toLocaleString()} players`;
+
+      const tb = $("#playersTable tbody");
+      tb.innerHTML = "";
+      const frag = document.createDocumentFragment();
+
+      for (const r of rows){
+        const tr = document.createElement("tr");
+        tr.style.cursor = "default";
+        tr.innerHTML = `
+          <td>${escapeHtml(r.name)}</td>
+          <td class="center">${escapeHtml(r.pos)}</td>
+          <td>${escapeHtml(r.team)}</td>
+          <td class="right">${r.gp}</td>
+          <td class="right">${r.g}</td>
+          <td class="right">${r.a}</td>
+          <td class="right">${r.pts}</td>
+          <td class="right">${r.pm}</td>
+          <td class="right">${r.pim}</td>
+          <td class="right">${r.s}</td>
+          <td class="right">${r.tsa}</td>
+          <td class="right">${r.fo}</td>
+          <td class="right">${r.blk}</td>
+          <td class="right">${r.hit}</td>
+          <td class="right">${r.tk}</td>
+          <td class="right">${r.gv}</td>
+          <td class="right">${r.gGoalie}</td>
+          <td class="right">${r.sv}</td>
+          <td class="right">${fmtPct(r.svPct)}</td>
+        `;
+        frag.appendChild(tr);
+      }
+
+      tb.appendChild(frag);
+    }
+
+    // ---------- Render: Teams ----------
+    $("#teamsSearch").addEventListener("input", () => renderTeams());
+    $("#teamsTable thead").addEventListener("click", (e) => {
+      const th = e.target.closest("th");
+      if (!th || th.classList.contains("noSort")) return;
+      const key = th.dataset.key;
+      toggleSort("teams", key);
+      renderTeams();
+    });
+
+    function renderTeams(){
+      $("#panel-teams").style.display = "none";
+      const q = $("#teamsSearch").value.trim().toLowerCase();
+
+      let rows = TEAM_SEASON_ROWS.slice();
+      rows.sort((a,b) => cmp(a,b, sortState.teams.key, sortState.teams.dir));
+
+      if (q){
+        rows = rows.filter(r => {
+          const blob = `${r.team} ${r.abbrev} ${r.div}`.toLowerCase();
+          return blob.includes(q);
+        });
+      }
+
+      $("#teamsCount").textContent = `${rows.length.toLocaleString()} teams`;
+
+      const tb = $("#teamsTable tbody");
+      tb.innerHTML = "";
+      const frag = document.createDocumentFragment();
+
+      for (const r of rows){
+        const tr = document.createElement("tr");
+        tr.style.cursor = "default";
+        tr.innerHTML = `
+          <td>${escapeHtml(r.team)}</td>
+          <td>${escapeHtml(r.div)}</td>
+          <td class="right">${r.gp}</td>
+          <td class="right">${r.w}</td>
+          <td class="right">${r.l}</td>
+          <td class="right">${r.otl}</td>
+          <td class="right">${r.t}</td>
+          <td class="right">${r.pts}</td>
+          <td class="right">${r.pf}</td>
+          <td class="right">${r.pa}</td>
+          <td class="right">${r.pd}</td>
+          <td class="right">${r.s}</td>
+          <td class="right">${r.oppS}</td>
+          <td class="right">${r.pim}</td>
+        `;
+        frag.appendChild(tr);
+      }
+
+      tb.appendChild(frag);
+    }
+
+    // ---------- Render: Standings ----------
+    function renderStandings(){
+      $("#panel-standings").style.display = "none";
+
+      const divGroups = new Map();
+      for (const r of TEAM_SEASON_ROWS){
+        if (!divGroups.has(r.div)) divGroups.set(r.div, []);
+        divGroups.get(r.div).push(r);
+      }
+
+      // sort within division by PTS then PD then PF
+      for (const [div, arr] of divGroups.entries()){
+        arr.sort((a,b) => {
+          if (b.pts !== a.pts) return b.pts - a.pts;
+          if (b.pd !== a.pd) return b.pd - a.pd;
+          return b.pf - a.pf;
+        });
+      }
+
+      // render division blocks
+      const host = $("#divStandings");
+      host.innerHTML = "";
+      for (const [div, arr] of Array.from(divGroups.entries()).sort((a,b)=>a[0].localeCompare(b[0]))){
+        const block = document.createElement("div");
+        block.className = "card";
+        block.style.background = "rgba(255,255,255,.03)";
+        block.style.borderRadius = "18px";
+        block.style.border = "1px solid var(--border)";
+        block.style.boxShadow = "none";
+        block.style.padding = "12px";
+        block.style.margin = "10px 0";
+
+        const h = document.createElement("div");
+        h.className = "title";
+        h.style.fontSize = "14px";
+        h.textContent = div;
+        block.appendChild(h);
+
+        const tw = document.createElement("div");
+        tw.className = "tableWrap";
+        tw.style.marginTop = "8px";
+
+        const table = document.createElement("table");
+        table.innerHTML = `
+          <thead>
+            <tr>
+              <th class="right noSort">#</th>
+              <th class="noSort">Team</th>
+              <th class="right noSort">PTS</th>
+              <th class="right noSort">W</th>
+              <th class="right noSort">L</th>
+              <th class="right noSort">OTL</th>
+              <th class="right noSort">T</th>
+              <th class="right noSort">PD</th>
+              <th class="right noSort">PF</th>
+              <th class="right noSort">PA</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        `;
+        const tb = table.querySelector("tbody");
+        arr.forEach((r, i) => {
+          const tr = document.createElement("tr");
+          tr.style.cursor="default";
+          tr.innerHTML = `
+            <td class="right">${i+1}</td>
+            <td>${escapeHtml(r.team)}</td>
+            <td class="right">${r.pts}</td>
+            <td class="right">${r.w}</td>
+            <td class="right">${r.l}</td>
+            <td class="right">${r.otl}</td>
+            <td class="right">${r.t}</td>
+            <td class="right">${r.pd}</td>
+            <td class="right">${r.pf}</td>
+            <td class="right">${r.pa}</td>
+          `;
+          tb.appendChild(tr);
+        });
+
+        tw.appendChild(table);
+        block.appendChild(tw);
+        host.appendChild(block);
+      }
+
+      // league overall
+      let league = TEAM_SEASON_ROWS.slice();
+      league.sort((a,b)=>{
+        if (b.pts !== a.pts) return b.pts - a.pts;
+        if (b.pd !== a.pd) return b.pd - a.pd;
+        return b.pf - a.pf;
+      });
+
+      const tb = $("#leagueTable tbody");
+      tb.innerHTML = "";
+      league.forEach((r, i) => {
+        const tr = document.createElement("tr");
+        tr.style.cursor="default";
+        tr.innerHTML = `
+          <td class="right">${i+1}</td>
+          <td>${escapeHtml(r.team)}</td>
+          <td>${escapeHtml(r.div)}</td>
+          <td class="right">${r.pts}</td>
+          <td class="right">${r.w}</td>
+          <td class="right">${r.l}</td>
+          <td class="right">${r.otl}</td>
+          <td class="right">${r.t}</td>
+          <td class="right">${r.pd}</td>
+          <td class="right">${r.pf}</td>
+          <td class="right">${r.pa}</td>
+        `;
+        tb.appendChild(tr);
+      });
+    }
+
+    // ---------- Modal: Boxscore ----------
+    const modalBg = $("#modalBg");
+    $("#closeModalBtn").addEventListener("click", closeModal);
+    modalBg.addEventListener("click", (e) => { if (e.target === modalBg) closeModal(); });
+    window.addEventListener("keydown", (e)=>{ if (e.key === "Escape") closeModal(); });
+
+    function closeModal(){
+      modalBg.style.display = "none";
+      $("#modalBody").innerHTML = "";
+    }
+
+    function openGameModal(row){
+      const g = row._raw;
+      const m = LEAGUE.scheduleByGid?.get(row.gid);
+      const day = safeNum(g.day);
+      const ot = safeNum(g.overtimes);
+
+      const homeTeam = TEAMS_BY_TID.get(row.homeTid);
+      const awayTeam = TEAMS_BY_TID.get(row.awayTid);
+
+      const homeObj = g.teams.find(t => t.tid === row.homeTid) || g.teams[0];
+      const awayObj = g.teams.find(t => t.tid === row.awayTid) || g.teams[1];
+
+      const homePts = safeNum(homeObj?.pts);
+      const awayPts = safeNum(awayObj?.pts);
+
+      $("#modalTitle").textContent = `${awayTeam ? teamLabel(awayTeam) : row.away} @ ${homeTeam ? teamLabel(homeTeam) : row.home}`;
+      $("#modalSub").textContent = `Day ${day} • Final ${awayPts}-${homePts}${ot ? ` (OT x${ot})` : ""} • Attendance ${g.att ? fmtInt(g.att) : "—"}`;
+
+      const body = $("#modalBody");
+      body.innerHTML = "";
+
+      // Quick totals
+      const totals = document.createElement("div");
+      totals.className = "kvs";
+      totals.appendChild(kv(`${awayTeam?.abbrev ?? "AWY"} Shots`, safeNum(awayObj?.s)));
+      totals.appendChild(kv(`${homeTeam?.abbrev ?? "HME"} Shots`, safeNum(homeObj?.s)));
+      totals.appendChild(kv(`${awayTeam?.abbrev ?? "AWY"} PIM`, safeNum(awayObj?.pim)));
+      totals.appendChild(kv(`${homeTeam?.abbrev ?? "HME"} PIM`, safeNum(homeObj?.pim)));
+      totals.appendChild(kv(`Faceoffs`, `${safeNum(awayObj?.fow)}–${safeNum(homeObj?.fow)}`));
+      totals.appendChild(kv(`Blocks`, `${safeNum(awayObj?.blk)}–${safeNum(homeObj?.blk)}`));
+      body.appendChild(totals);
+
+      // Team tables (player lines)
+      body.appendChild(sectionTitle(`${awayTeam ? teamLabel(awayTeam) : row.away} — Players`));
+      body.appendChild(playersTableForTeam(awayObj));
+
+      body.appendChild(sectionTitle(`${homeTeam ? teamLabel(homeTeam) : row.home} — Players`));
+      body.appendChild(playersTableForTeam(homeObj));
+
+      // Scoring summary (if present)
+      if (Array.isArray(g.scoringSummary) && g.scoringSummary.length){
+        body.appendChild(sectionTitle("Scoring Summary"));
+        const wrap = document.createElement("div");
+        wrap.className = "tableWrap";
+        const t = document.createElement("table");
+        t.style.minWidth = "780px";
+        t.innerHTML = `
+          <thead>
+            <tr>
+              <th class="noSort">Q</th>
+              <th class="noSort">Time</th>
+              <th class="noSort">Team</th>
+              <th class="noSort">Goal</th>
+              <th class="noSort">Assists</th>
+              <th class="noSort">Type</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        `;
+        const tb = t.querySelector("tbody");
+        for (const s of g.scoringSummary){
+          const team = TEAMS_BY_TID.get(s.tid);
+          const tr = document.createElement("tr");
+          tr.style.cursor="default";
+          tr.innerHTML = `
+            <td>${escapeHtml(String(safeNum(s.qtr) || safeNum(s.per) || ""))}</td>
+            <td>${escapeHtml(String(s.time ?? ""))}</td>
+            <td>${escapeHtml(team ? team.abbrev : String(s.tid))}</td>
+            <td>${escapeHtml(String(s.name ?? ""))}</td>
+            <td>${escapeHtml(Array.isArray(s.assists) ? s.assists.join(", ") : (s.assist ?? ""))}</td>
+            <td>${escapeHtml(String(s.type ?? ""))}</td>
+          `;
+          tb.appendChild(tr);
+        }
+        wrap.appendChild(t);
+        body.appendChild(wrap);
+      }
+
+      modalBg.style.display = "flex";
+    }
+
+    function kv(k, v){
+      const d = document.createElement("div");
+      d.className = "kv";
+      d.innerHTML = `<div class="k">${escapeHtml(k)}</div><div class="v">${escapeHtml(String(v))}</div>`;
+      return d;
+    }
+    function sectionTitle(txt){
+      const d = document.createElement("div");
+      d.className = "sectionTitle";
+      d.textContent = txt;
+      return d;
+    }
+
+    function playersTableForTeam(teamObj){
+      const wrap = document.createElement("div");
+      wrap.className = "tableWrap";
+
+      const skaters = [];
+      const goalies = [];
+      for (const p of (teamObj.players || [])){
+        const isG = (p.pos === "G") || safeNum(p.gpGoalie) > 0 || safeNum(p.ga) > 0 || safeNum(p.sv) > 0;
+        (isG ? goalies : skaters).push(p);
+      }
+
+      // Sort skaters by points, then goals
+      skaters.sort((a,b)=>{
+        const pa = sumGoals(a) + sumAssists(a);
+        const pb = sumGoals(b) + sumAssists(b);
+        if (pb !== pa) return pb - pa;
+        return sumGoals(b) - sumGoals(a);
+      });
+      // Sort goalies by minutes
+      goalies.sort((a,b)=> safeNum(b.min) - safeNum(a.min));
+
+      const table = document.createElement("table");
+      table.style.minWidth = "980px";
+
+      const skaterRows = skaters.map(p => {
+        const g = sumGoals(p), a = sumAssists(p), pts = g+a;
+        return `
+          <tr style="cursor:default">
+            <td>${escapeHtml(p.name ?? "")}</td>
+            <td class="center">${escapeHtml(p.pos ?? "")}</td>
+            <td class="right">${safeNum(p.min)}</td>
+            <td class="right">${g}</td>
+            <td class="right">${a}</td>
+            <td class="right">${pts}</td>
+            <td class="right">${safeNum(p.pm)}</td>
+            <td class="right">${safeNum(p.pim)}</td>
+            <td class="right">${safeNum(p.s)}</td>
+            <td class="right">${safeNum(p.tsa)}</td>
+            <td class="right">${safeNum(p.fow)}</td>
+            <td class="right">${safeNum(p.fol)}</td>
+            <td class="right">${safeNum(p.blk)}</td>
+            <td class="right">${safeNum(p.hit)}</td>
+            <td class="right">${safeNum(p.tk)}</td>
+            <td class="right">${safeNum(p.gv)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const goalieRows = goalies.map(p => {
+        const ga = safeNum(p.ga), sv = safeNum(p.sv);
+        const svPct = (ga+sv)>0 ? (sv/(ga+sv)) : 0;
+        return `
+          <tr style="cursor:default">
+            <td>${escapeHtml(p.name ?? "")}</td>
+            <td class="center">${escapeHtml(p.pos ?? "G")}</td>
+            <td class="right">${safeNum(p.min)}</td>
+            <td class="right">${ga}</td>
+            <td class="right">${sv}</td>
+            <td class="right">${fmtPct(svPct)}</td>
+            <td class="right">${safeNum(p.gW)}</td>
+            <td class="right">${safeNum(p.gL)}</td>
+            <td class="right">${safeNum(p.gOTL)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th class="noSort">Name</th>
+            <th class="noSort center">Pos</th>
+            <th class="noSort right">MIN</th>
+            <th class="noSort right">G</th>
+            <th class="noSort right">A</th>
+            <th class="noSort right">PTS</th>
+            <th class="noSort right">+/-</th>
+            <th class="noSort right">PIM</th>
+            <th class="noSort right">S</th>
+            <th class="noSort right">TSA</th>
+            <th class="noSort right">FOW</th>
+            <th class="noSort right">FOL</th>
+            <th class="noSort right">BLK</th>
+            <th class="noSort right">HIT</th>
+            <th class="noSort right">TK</th>
+            <th class="noSort right">GV</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${skaterRows || `<tr style="cursor:default"><td colspan="16" class="muted">No skaters recorded.</td></tr>`}
+        </tbody>
+      `;
+
+      wrap.appendChild(table);
+
+      if (goalies.length){
+        const gWrap = document.createElement("div");
+        gWrap.style.marginTop = "10px";
+        gWrap.className = "tableWrap";
+        const gTable = document.createElement("table");
+        gTable.style.minWidth = "780px";
+        gTable.innerHTML = `
+          <thead>
+            <tr>
+              <th class="noSort">Goalies</th>
+              <th class="noSort center">Pos</th>
+              <th class="noSort right">MIN</th>
+              <th class="noSort right">GA</th>
+              <th class="noSort right">SV</th>
+              <th class="noSort right">SV%</th>
+              <th class="noSort right">W</th>
+              <th class="noSort right">L</th>
+              <th class="noSort right">OTL</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${goalieRows}
+          </tbody>
+        `;
+        gWrap.appendChild(gTable);
+        const container = document.createElement("div");
+        container.appendChild(wrap);
+        container.appendChild(gWrap);
+        return container;
+      }
+
+      return wrap;
+    }
+
+    // ---------- Sorting ----------
+    function toggleSort(which, key){
+      const st = sortState[which];
+      if (st.key === key){
+        st.dir = (st.dir === "asc") ? "desc" : "asc";
+      }else{
+        st.key = key;
+        // default direction: numbers desc, strings asc
+        st.dir = (key === "name" || key === "team" || key === "div" || key === "home" || key === "away" || key === "pos") ? "asc" : "desc";
+      }
+    }
+
+    function cmp(a,b,key,dir){
+      const av = a[key];
+      const bv = b[key];
+
+      const aNum = (typeof av === "number");
+      const bNum = (typeof bv === "number");
+
+      let out = 0;
+
+      if (aNum && bNum){
+        out = av - bv;
+      }else{
+        out = String(av ?? "").localeCompare(String(bv ?? ""), undefined, {numeric:true, sensitivity:"base"});
+      }
+
+      return (dir === "asc") ? out : -out;
+    }
+
+    // ---------- Escape ----------
+    function escapeHtml(s){
+      return String(s ?? "")
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    // Ensure panels can appear when clicked
+    // (we render on load; showTab decides what is visible)
+    </script>
+</body>
+</html>
